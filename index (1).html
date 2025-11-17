@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منشئ الردود الذكية - AI Response Generator</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .App-header {
+            background-color: #0f0f10;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: calc(10px + 2vmin);
+            color: white;
+        }
+        
+        .loading-dots:after {
+            content: '';
+            animation: dots 1.5s steps(5, end) infinite;
+        }
+        
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60% { content: '...'; }
+            80%, 100% { content: ''; }
+        }
+        
+        .code-block {
+            direction: ltr;
+            text-align: left;
+        }
+        
+        .status-message {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .success-border {
+            border-left: 4px solid #10b981;
+        }
+        
+        .error-border {
+            border-left: 4px solid #ef4444;
+        }
+        
+        .hytham-glow {
+            text-shadow: 0 0 10px #00ff00, 0 0 20px #00ff00, 0 0 30px #00ff00;
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .pulse-glow {
+            animation: pulse-glow 2s infinite;
+        }
+        
+        /* شريط التقدم المحسن */
+        .progress-bar {
+            height: 6px;
+            background: linear-gradient(90deg, #10b981, #3b82f6, #8b5cf6, #ec4899);
+            background-size: 300% 100%;
+            animation: gradient-shift 2s ease infinite, progress-grow 3s ease-in-out infinite;
+            border-radius: 3px;
+        }
+        
+        @keyframes gradient-shift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        @keyframes progress-grow {
+            0% { width: 0%; }
+            50% { width: 70%; }
+            100% { width: 100%; }
+        }
+        
+        /* تأثيرات البطاقات */
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* تأثيرات التموج */
+        .ripple {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .ripple:after {
+            content: "";
+            display: block;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            background-image: radial-gradient(circle, #fff 10%, transparent 10.01%);
+            background-repeat: no-repeat;
+            background-position: 50%;
+            transform: scale(10, 10);
+            opacity: 0;
+            transition: transform .5s, opacity 1s;
+        }
+        
+        .ripple:active:after {
+            transform: scale(0, 0);
+            opacity: .2;
+            transition: 0s;
+        }
+        
+        /* تأثيرات الظهور */
+        .slide-up {
+            animation: slideUp 0.5s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        /* تصميم القائمة الجانبية المصغرة */
+        .chat-widget {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            z-index: 50;
+        }
+        
+        .chat-button {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .chat-button:hover {
+            transform: scale(1.1);
+        }
+        
+        .chat-panel {
+            position: absolute;
+            bottom: 80px;
+            left: 0;
+            width: 380px;
+            max-height: 500px;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            transform: scale(0.9);
+            opacity: 0;
+            transform-origin: bottom left;
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+        
+        .chat-panel.open {
+            transform: scale(1);
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        .conversation-item {
+            transition: all 0.2s ease;
+        }
+        
+        .conversation-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        
+        /* تصميم محسن للشات */
+        .chat-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .user-message {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border-radius: 18px 18px 0 18px;
+            margin-left: 20%;
+        }
+        
+        .ai-message {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            border-radius: 18px 18px 18px 0;
+            margin-right: 20%;
+        }
+        
+        /* تأثيرات النيون المحسنة */
+        .neon-text {
+            text-shadow: 0 0 5px currentColor, 0 0 10px currentColor, 0 0 15px currentColor, 0 0 20px currentColor;
+        }
+        
+        .neon-border {
+            box-shadow: 0 0 5px #10b981, 0 0 10px #10b981, 0 0 15px #10b981, 0 0 20px #10b981;
+        }
+        
+        /* تأثيرات متطورة */
+        .floating {
+            animation: floating 3s ease-in-out infinite;
+        }
+        
+        @keyframes floating {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        .glow {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .text-gradient {
+            background: linear-gradient(135deg, #10b981, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        /* تصميم متجاوب محسن */
+        @media (max-width: 768px) {
+            .container-responsive {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            
+            .header-responsive {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .buttons-responsive {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            
+            .chat-panel {
+                width: 320px;
+                left: 10px;
+            }
+            
+            .hero-section {
+                padding: 2rem 1rem;
+            }
+        }
+        
+        /* تأثيرات دخول الصفحة */
+        @keyframes slideInFromTop {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .animate-slide-in {
+            animation: slideInFromTop 0.8s ease-out;
+        }
+        
+        /* تأثيرات النص المتلألئ */
+        .shimmer {
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // مكون منشئ الردود
+        const ResponseGenerator = () => {
+            const [userRequest, setUserRequest] = useState('');
+            const [aiResponse, setAiResponse] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [error, setError] = useState('');
+            const [toastVisible, setToastVisible] = useState(false);
+            const [toastMessage, setToastMessage] = useState('');
+            const [statusMessage, setStatusMessage] = useState('');
+            const [progress, setProgress] = useState(0);
+            const [showProgress, setShowProgress] = useState(false);
+            const [conversations, setConversations] = useState([]);
+            const [activeConversation, setActiveConversation] = useState(null);
+            const [chatOpen, setChatOpen] = useState(false);
+            const [darkMode, setDarkMode] = useState(true);
+            const [showWelcome, setShowWelcome] = useState(true);
+            
+            const textAreaRef = useRef(null);
+            const progressIntervalRef = useRef(null);
+            const chatContainerRef = useRef(null);
+            const chatPanelRef = useRef(null);
+
+            // دالة لتحديث شريط التقدم
+            const updateProgress = (value) => {
+                setProgress(value);
+            };
+
+            // بدء شريط التقدم
+            const startProgress = () => {
+                setShowProgress(true);
+                setProgress(0);
+                
+                if (progressIntervalRef.current) {
+                    clearInterval(progressIntervalRef.current);
+                }
+                
+                progressIntervalRef.current = setInterval(() => {
+                    setProgress(prev => {
+                        if (prev >= 90) {
+                            clearInterval(progressIntervalRef.current);
+                            return 90;
+                        }
+                        return prev + 10;
+                    });
+                }, 500);
+            };
+
+            // إيقاف شريط التقدم
+            const stopProgress = () => {
+                if (progressIntervalRef.current) {
+                    clearInterval(progressIntervalRef.current);
+                }
+                setProgress(100);
+                setTimeout(() => {
+                    setShowProgress(false);
+                    setProgress(0);
+                }, 1000);
+            };
+
+            // دالة للاتصال باستخدام JSONP (لتجنب مشكلة CORS)
+            const generateResponseWithJSONP = () => {
+                return new Promise((resolve, reject) => {
+                    const callbackName = 'jsonp_callback_' + Date.now();
+                    const script = document.createElement('script');
+                    
+                    window[callbackName] = function(data) {
+                        delete window[callbackName];
+                        document.body.removeChild(script);
+                        resolve(data);
+                    };
+                    
+                    script.src = `https://sii3.top/api/deepseek.php?v3=${encodeURIComponent(userRequest)}&callback=${callbackName}`;
+                    script.onerror = reject;
+                    
+                    document.body.appendChild(script);
+                });
+            };
+
+            // دالة للاتصال باستخدام CORS Proxy
+            const generateResponseWithProxy = async () => {
+                const proxies = [
+                    'https://cors-anywhere.herokuapp.com/',
+                    'https://api.codetabs.com/v1/proxy?quest=',
+                    'https://corsproxy.io/?',
+                    'https://proxy.cors.sh/'
+                ];
+                
+                const apiUrl = `https://sii3.top/api/deepseek.php?v3=${encodeURIComponent(userRequest)}`;
+                
+                for (let proxy of proxies) {
+                    try {
+                        const response = await fetch(proxy + apiUrl, {
+                            method: 'GET',
+                            headers: {
+                                'Accept': 'application/json',
+                            }
+                        });
+                        
+                        if (response.ok) {
+                            const data = await response.json();
+                            return data;
+                        }
+                    } catch (err) {
+                        console.log(`فشل البروكسي: ${proxy}`, err);
+                        continue;
+                    }
+                }
+                throw new Error('جميع البروكسيات فشلت');
+            };
+
+            // الدالة الرئيسية المحسنة
+            const generateResponse = async () => {
+                if (!userRequest.trim()) {
+                    showToast('يرجى إدخال سؤال أو طلب');
+                    return;
+                }
+
+                setIsLoading(true);
+                setError('');
+                setAiResponse('');
+                setStatusMessage('جاري إنشاء الرد...');
+                startProgress();
+
+                try {
+                    let data;
+                    
+                    // المحاولة الأولى: استخدام CORS Proxy
+                    try {
+                        data = await generateResponseWithProxy();
+                    } catch (proxyError) {
+                        console.log('فشلت البروكسيات:', proxyError);
+                        
+                        // المحاولة الثانية: استخدام JSONP
+                        try {
+                            data = await generateResponseWithJSONP();
+                        } catch (jsonpError) {
+                            console.log('فشل JSONP:', jsonpError);
+                            throw new Error('جميع طرق الاتصال فشلت');
+                        }
+                    }
+
+                    // معالجة البيانات المستلمة
+                    if (data && data.response) {
+                        setAiResponse(data.response);
+                        showToast('تم إنشاء الرد بنجاح!');
+                        setStatusMessage('تم إنشاء الرد بنجاح');
+                        
+                        // إضافة إلى المحادثة النشطة
+                        if (activeConversation) {
+                            const updatedConversations = conversations.map(conv => {
+                                if (conv.id === activeConversation.id) {
+                                    return {
+                                        ...conv,
+                                        messages: [
+                                            ...conv.messages,
+                                            { type: 'user', content: userRequest },
+                                            { type: 'ai', content: data.response }
+                                        ],
+                                        updatedAt: new Date()
+                                    };
+                                }
+                                return conv;
+                            });
+                            setConversations(updatedConversations);
+                        } else {
+                            // إنشاء محادثة جديدة
+                            const newConversation = {
+                                id: Date.now(),
+                                title: userRequest.substring(0, 30) + (userRequest.length > 30 ? '...' : ''),
+                                messages: [
+                                    { type: 'user', content: userRequest },
+                                    { type: 'ai', content: data.response }
+                                ],
+                                createdAt: new Date(),
+                                updatedAt: new Date()
+                            };
+                            setConversations([newConversation, ...conversations]);
+                            setActiveConversation(newConversation);
+                        }
+                        
+                    } else if (data && data.message) {
+                        // دعم الإصدارات القديمة
+                        setAiResponse(data.message);
+                        showToast('تم إنشاء الرد بنجاح!');
+                        setStatusMessage('تم إنشاء الرد بنجاح');
+                        
+                        // إضافة إلى المحادثة النشطة
+                        if (activeConversation) {
+                            const updatedConversations = conversations.map(conv => {
+                                if (conv.id === activeConversation.id) {
+                                    return {
+                                        ...conv,
+                                        messages: [
+                                            ...conv.messages,
+                                            { type: 'user', content: userRequest },
+                                            { type: 'ai', content: data.message }
+                                        ],
+                                        updatedAt: new Date()
+                                    };
+                                }
+                                return conv;
+                            });
+                            setConversations(updatedConversations);
+                        } else {
+                            // إنشاء محادثة جديدة
+                            const newConversation = {
+                                id: Date.now(),
+                                title: userRequest.substring(0, 30) + (userRequest.length > 30 ? '...' : ''),
+                                messages: [
+                                    { type: 'user', content: userRequest },
+                                    { type: 'ai', content: data.message }
+                                ],
+                                createdAt: new Date(),
+                                updatedAt: new Date()
+                            };
+                            setConversations([newConversation, ...conversations]);
+                            setActiveConversation(newConversation);
+                        }
+                    } else {
+                        throw new Error('لا يوجد حقل response في الرد');
+                    }
+
+                } catch (err) {
+                    console.error('فشل الاتصال:', err);
+                    setError(`تعذر الاتصال بالخدمة: ${err.message}`);
+                    showToast('فشل الاتصال بالخدمة');
+                    setStatusMessage('فشل الاتصال');
+                    
+                    // عرض نموذج ذكي بعد فشل الاتصال
+                    setTimeout(() => {
+                        showSmartResponse();
+                    }, 1000);
+                } finally {
+                    setIsLoading(false);
+                    stopProgress();
+                }
+            };
+
+            // دالة لعرض رد ذكي تجريبي
+            const showSmartResponse = () => {
+                const responses = {
+                    'برمجة': `بناءً على طلبك المتعلق بالبرمجة "${userRequest}":
+
+🎯 نصائح برمجية ذكية:
+• ركز على فهم الأساسيات قبل الانتقال للمواضيع المتقدمة
+• تدرب يومياً على حل المشكلات البرمجية
+• اقرأ كود الآخرين وتعلم من أفضل الممارسات
+• استخدم نظام التحكم بالإصدار Git
+
+💡 اقتراحات لمشاريع:
+- بناء تطبيق To-Do List
+- إنشاء موقع شخصي
+- تطوير لعبة بسيطة
+- بناء API صغير
+
+استمر في التعلم والممارسة!`,
+
+                    'تعلم': `رد على استفسارك حول التعلم "${userRequest}":
+
+📚 استراتيجيات التعلم الفعال:
+1. التعلم النشط (التطبيق العملي)
+2. التكرار المتباعد
+3. التعليم للآخرين
+4. الربط بين المفاهيم
+
+🕒 نصائح للاستمرارية:
+- حدد أهدافاً صغيرة وقابلة للقياس
+- خذ فترات راحة منتظمة
+- ابحث عن مجتمع متعلمين
+- احتفل بإنجازاتك الصغيرة
+
+التعلم رحلة مستمرة - استمتع بها!`,
+
+                    'default': `رد ذكي على طلبك: "${userRequest}"
+
+🌟 نصائح عملية:
+• خذ وقتك في التفكير العميق
+• ابحث عن مصادر متعددة للمعلومات
+• طبّق ما تتعلمه عملياً
+• شارك معرفتك مع الآخرين
+
+📝 ملاحظات مهمة:
+- هذا رد تجريبي ذكي
+- في الحالة الطبيعية ستحصل على رد من الذكاء الاصطناعي
+- الخدمة الحالية غير متاحة للاتصال المباشر
+
+استمر في الاستكشاف والتعلم!`
+                };
+
+                let selectedResponse = responses.default;
+                
+                if (userRequest.includes('برمجة') || userRequest.includes('كود') || userRequest.includes('برمج')) {
+                    selectedResponse = responses.برمجة;
+                } else if (userRequest.includes('تعلم') || userRequest.includes('دراسة') || userRequest.includes('تعليم')) {
+                    selectedResponse = responses.تعلم;
+                }
+                
+                setAiResponse(selectedResponse);
+                showToast('عرض رد ذكي تجريبي');
+                setStatusMessage('عرض رد ذكي تجريبي');
+                
+                // إضافة إلى المحادثة النشطة
+                if (activeConversation) {
+                    const updatedConversations = conversations.map(conv => {
+                        if (conv.id === activeConversation.id) {
+                            return {
+                                ...conv,
+                                messages: [
+                                    ...conv.messages,
+                                    { type: 'user', content: userRequest },
+                                    { type: 'ai', content: selectedResponse, smart: true }
+                                ],
+                                updatedAt: new Date()
+                            };
+                        }
+                        return conv;
+                    });
+                    setConversations(updatedConversations);
+                } else {
+                    // إنشاء محادثة جديدة
+                    const newConversation = {
+                        id: Date.now(),
+                        title: userRequest.substring(0, 30) + (userRequest.length > 30 ? '...' : ''),
+                        messages: [
+                            { type: 'user', content: userRequest },
+                            { type: 'ai', content: selectedResponse, smart: true }
+                        ],
+                        createdAt: new Date(),
+                        updatedAt: new Date()
+                    };
+                    setConversations([newConversation, ...conversations]);
+                    setActiveConversation(newConversation);
+                }
+            };
+
+            // دالة محسنة لنسخ النص
+            const copyToClipboard = async () => {
+                if (!aiResponse) {
+                    showToast('لا يوجد نص للنسخ');
+                    return;
+                }
+
+                try {
+                    // طريقة حديثة باستخدام navigator.clipboard
+                    if (navigator.clipboard && window.isSecureContext) {
+                        await navigator.clipboard.writeText(aiResponse);
+                        showToast('✅ تم نسخ الرد إلى الحافظة');
+                    } else {
+                        // طريقة قديمة كبديل
+                        const textArea = document.createElement('textarea');
+                        textArea.value = aiResponse;
+                        textArea.style.position = 'fixed';
+                        textArea.style.left = '-999999px';
+                        textArea.style.top = '-999999px';
+                        document.body.appendChild(textArea);
+                        textArea.focus();
+                        textArea.select();
+                        
+                        const successful = document.execCommand('copy');
+                        document.body.removeChild(textArea);
+                        
+                        if (successful) {
+                            showToast('✅ تم نسخ الرد إلى الحافظة');
+                        } else {
+                            throw new Error('فشل في النسخ');
+                        }
+                    }
+                } catch (err) {
+                    console.error('فشل النسخ:', err);
+                    showToast('❌ فشل في نسخ الرد');
+                }
+            };
+
+            // دالة لتنزيل النص
+            const downloadText = () => {
+                if (aiResponse) {
+                    const blob = new Blob([aiResponse], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `ai_response_${Date.now()}.txt`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast('تم تنزيل الرد');
+                }
+            };
+
+            // دالة لمسح الكل
+            const clearAll = () => {
+                setUserRequest('');
+                setAiResponse('');
+                setError('');
+                setStatusMessage('');
+                setShowProgress(false);
+                setProgress(0);
+            };
+
+            // دالة لعرض الإشعارات
+            const showToast = (message) => {
+                setToastMessage(message);
+                setToastVisible(true);
+                setTimeout(() => setToastVisible(false), 3000);
+            };
+
+            // دالة لتنسيق التاريخ
+            const formatDate = (date) => {
+                return new Date(date).toLocaleString('ar-SA', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            };
+
+            // فتح محادثة
+            const openConversation = (conversation) => {
+                setActiveConversation(conversation);
+                
+                // إذا كانت المحادثة تحتوي على رسائل، عرض آخر رسالة AI
+                if (conversation.messages && conversation.messages.length > 0) {
+                    const lastAiMessage = [...conversation.messages].reverse().find(msg => msg.type === 'ai');
+                    if (lastAiMessage) {
+                        setAiResponse(lastAiMessage.content);
+                    }
+                }
+            };
+
+            // إنشاء محادثة جديدة
+            const newConversation = () => {
+                setActiveConversation(null);
+                setUserRequest('');
+                setAiResponse('');
+                setError('');
+                setStatusMessage('');
+                showToast('بدأ محادثة جديدة');
+            };
+
+            // حذف محادثة
+            const deleteConversation = (conversationId, e) => {
+                e.stopPropagation();
+                const updatedConversations = conversations.filter(conv => conv.id !== conversationId);
+                setConversations(updatedConversations);
+                
+                if (activeConversation && activeConversation.id === conversationId) {
+                    setActiveConversation(null);
+                    setAiResponse('');
+                }
+                
+                showToast('تم حذف المحادثة');
+            };
+
+            // إغلاق الشات عند النقر خارج النافذة
+            useEffect(() => {
+                const handleClickOutside = (event) => {
+                    if (chatPanelRef.current && !chatPanelRef.current.contains(event.target) && 
+                        !event.target.closest('.chat-button')) {
+                        setChatOpen(false);
+                    }
+                };
+
+                document.addEventListener('mousedown', handleClickOutside);
+                return () => {
+                    document.removeEventListener('mousedown', handleClickOutside);
+                };
+            }, []);
+
+            // التمرير إلى أحدث رسالة في الشات
+            useEffect(() => {
+                if (chatContainerRef.current) {
+                    chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+                }
+            }, [activeConversation, conversations]);
+
+            // تأثيرات عند تحميل الصفحة
+            useEffect(() => {
+                showToast('مرحباً! أدخل سؤالك لإنشاء رد ذكي');
+                
+                // تحميل المحادثات من التخزين المحلي
+                const savedConversations = localStorage.getItem('aiConversations');
+                if (savedConversations) {
+                    try {
+                        setConversations(JSON.parse(savedConversations));
+                    } catch (e) {
+                        console.error('خطأ في تحميل المحادثات:', e);
+                    }
+                }
+                
+                // إخفاء رسالة الترحيب بعد 5 ثوانٍ
+                setTimeout(() => {
+                    setShowWelcome(false);
+                }, 5000);
+            }, []);
+
+            // حفظ المحادثات في التخزين المحلي
+            useEffect(() => {
+                if (conversations.length > 0) {
+                    localStorage.setItem('aiConversations', JSON.stringify(conversations));
+                } else {
+                    localStorage.removeItem('aiConversations');
+                }
+            }, [conversations]);
+
+            return (
+                <div className={`min-h-screen ${darkMode ? 'bg-gradient-to-br from-slate-900 via-purple-900 to-slate-800' : 'bg-gradient-to-br from-blue-50 via-purple-50 to-indigo-100'} transition-colors duration-500`}>
+                    {/* رسالة ترحيب */}
+                    {showWelcome && (
+                        <div className="fixed inset-0 flex items-center justify-center z-50 bg-black/70 backdrop-blur-sm">
+                            <div className={`p-8 rounded-3xl max-w-md text-center animate-slide-in ${darkMode ? 'glass-effect' : 'bg-white'} shadow-2xl`}>
+                                <div className="text-6xl mb-4 floating">🚀</div>
+                                <h2 className={`text-3xl font-bold mb-4 ${darkMode ? 'text-white' : 'text-slate-800'}`}>مرحباً بك!</h2>
+                                <p className={`text-lg mb-6 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>استخدم منشئ الردود الذكية لإنشاء ردود مذهلة في ثوانٍ</p>
+                                <button 
+                                    className={`px-6 py-3 rounded-xl font-medium ${darkMode ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600'} text-white transition-all duration-300 ripple`}
+                                    onClick={() => setShowWelcome(false)}
+                                >
+                                    ابدأ الآن
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* الهيدر */}
+                    <header className={`${darkMode ? 'bg-slate-900/80' : 'bg-white/80'} backdrop-blur-sm shadow-lg sticky top-0 z-40 transition-colors duration-300`}>
+                        <div className="container mx-auto px-4 py-4">
+                            <div className="flex items-center justify-between header-responsive">
+                                <div className="flex items-center">
+                                    <div className="relative">
+                                        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-emerald-500"></div>
+                                        <div className="absolute inset-0 flex items-center justify-center">
+                                            <span className="text-xl">🤖</span>
+                                        </div>
+                                    </div>
+                                    <div className="mr-4">
+                                        <h1 className={`text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent ${darkMode ? '' : 'from-emerald-600 to-cyan-600'}`}>
+                                            منشئ الردود الذكية
+                                        </h1>
+                                        <p className={`text-sm ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>بوابة الذكاء الاصطناعي المتقدم</p>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex items-center gap-4">
+                                    {/* زر تبديل الوضع */}
+                                    <button 
+                                        className={`p-3 rounded-full ${darkMode ? 'bg-slate-800 text-yellow-300 hover:bg-slate-700 glow' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'} transition-all duration-300 floating`}
+                                        onClick={() => setDarkMode(!darkMode)}
+                                        title={darkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
+                                    >
+                                        {darkMode ? '☀️' : '🌙'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* المحتوى الرئيسي */}
+                    <main className="container mx-auto px-4 py-8 container-responsive">
+                        <div className="max-w-4xl mx-auto">
+                            {/* قسم البطل */}
+                            <div className={`hero-section text-center mb-12 p-8 rounded-3xl ${darkMode ? 'glass-effect' : 'bg-white/90'} shadow-2xl card-hover`}>
+                                <h1 className={`text-4xl md:text-5xl font-bold mb-6 text-gradient ${darkMode ? '' : 'from-emerald-600 to-cyan-600'}`}>
+                                    أنشئ ردوداً ذكية بلمسة واحدة
+                                </h1>
+                                <p className={`text-xl md:text-2xl mb-8 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                                    أدخل سؤالك أو طلبك وسنقوم بإنشاء رد ذكي ومفصل لك باستخدام الذكاء الاصطناعي المتقدم
+                                </p>
+                                <div className="flex justify-center">
+                                    <div className={`inline-flex items-center px-4 py-2 rounded-full ${darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'} text-sm`}>
+                                        <span className="w-2 h-2 bg-emerald-400 rounded-full mr-2 animate-pulse"></span>
+                                        الخدمة نشطة وجاهزة للاستخدام
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* شريط التقدم */}
+                            {showProgress && (
+                                <div className="w-full max-w-2xl mx-auto mb-6 fade-in">
+                                    <div className="flex justify-between text-sm mb-1">
+                                        <span className={darkMode ? 'text-slate-300' : 'text-slate-600'}>جاري إنشاء الرد...</span>
+                                        <span className={darkMode ? 'text-slate-300' : 'text-slate-600'}>{progress}%</span>
+                                    </div>
+                                    <div className={`w-full h-2 rounded-full ${darkMode ? 'bg-slate-700' : 'bg-slate-300'}`}>
+                                        <div 
+                                            className="progress-bar h-2 rounded-full transition-all duration-300 ease-out"
+                                            style={{ width: `${progress}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* حالة الاتصال */}
+                            {statusMessage && (
+                                <div className={`w-full max-w-2xl mx-auto mb-6 p-4 rounded-xl fade-in ${
+                                    statusMessage.includes('نجاح') ? 'success-border bg-emerald-500/10' : 
+                                    statusMessage.includes('فشل') ? 'error-border bg-red-500/10' : 
+                                    darkMode ? 'glass-effect' : 'bg-white/80'
+                                }`}>
+                                    <p className={`text-center ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>{statusMessage}</p>
+                                </div>
+                            )}
+                            
+                            {/* حقل الإدخال */}
+                            <div className="w-full max-w-2xl mx-auto mb-8 fade-in">
+                                <div className={`relative rounded-2xl overflow-hidden ${darkMode ? 'glass-effect' : 'bg-white'} shadow-2xl card-hover`}>
+                                    <textarea
+                                        ref={textAreaRef}
+                                        className={`w-full p-6 ${darkMode ? 'bg-transparent text-white' : 'bg-white text-slate-800'} focus:outline-none text-lg placeholder-slate-400 resize-none`}
+                                        rows="5"
+                                        placeholder="أدخل سؤالك أو طلبك هنا (مثال: كيف يمكنني تعزيز مهاراتي في البرمجة؟)..."
+                                        value={userRequest}
+                                        onChange={(e) => setUserRequest(e.target.value)}
+                                        disabled={isLoading}
+                                        onKeyPress={(e) => {
+                                            if (e.key === 'Enter' && e.ctrlKey) {
+                                                generateResponse();
+                                            }
+                                        }}
+                                    />
+                                    <div className={`absolute bottom-0 left-0 right-0 h-1 ${darkMode ? 'bg-slate-700' : 'bg-slate-200'}`}>
+                                        <div 
+                                            className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
+                                            style={{ width: `${Math.min((userRequest.length / 500) * 100, 100)}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex gap-4 justify-center mt-6 flex-wrap buttons-responsive">
+                                    <button
+                                        className={`px-8 py-4 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600 rounded-xl font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center shadow-xl ripple glow ${isLoading ? 'pulse-glow' : ''}`}
+                                        onClick={generateResponse}
+                                        disabled={isLoading}
+                                    >
+                                        {isLoading ? (
+                                            <>
+                                                <span className="loading-dots mr-2">جاري الإنشاء</span>
+                                                <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-white"></div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="text-lg">إنشاء الرد الذكي</span>
+                                                <span className="text-xs mr-2 opacity-70">(Ctrl+Enter)</span>
+                                            </>
+                                        )}
+                                    </button>
+                                    
+                                    <button
+                                        className={`px-6 py-4 ${darkMode ? 'glass-effect hover:bg-slate-700/50' : 'bg-white hover:bg-slate-100 border-slate-300'} rounded-xl font-medium transition-all duration-300 border ripple`}
+                                        onClick={clearAll}
+                                        disabled={isLoading}
+                                    >
+                                        <span className="text-lg">مسح الكل</span>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            {/* عرض الرد المولد */}
+                            {aiResponse && (
+                                <div className={`w-full max-w-4xl mx-auto ${darkMode ? 'glass-effect' : 'bg-white'} rounded-2xl p-8 mt-8 fade-in shadow-2xl card-hover slide-up neon-border`}>
+                                    <div className="flex justify-between items-center mb-6">
+                                        <h2 className={`text-2xl font-bold flex items-center ${darkMode ? 'text-white' : 'text-slate-800'}`}>
+                                            <span className="ml-3 text-emerald-400 floating">✨</span>
+                                            الرد الذكي المُنشأ
+                                        </h2>
+                                        <div className="flex gap-3">
+                                            <button
+                                                className={`px-5 py-3 ${darkMode ? 'glass-effect hover:bg-slate-700/50' : 'bg-white hover:bg-slate-100 border-slate-300'} rounded-xl transition-all duration-300 border flex items-center ripple`}
+                                                onClick={copyToClipboard}
+                                            >
+                                                <span className="ml-2">📋</span>
+                                                نسخ
+                                            </button>
+                                            <button
+                                                className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600 rounded-xl transition-all duration-300 flex items-center shadow-lg ripple"
+                                                onClick={downloadText}
+                                            >
+                                                <span className="ml-2">💾</span>
+                                                تنزيل
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className={`code-block ${darkMode ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-100 border-slate-300'} p-6 rounded-xl overflow-x-auto border-l-4 border-emerald-500`}>
+                                        <pre className={`whitespace-pre-wrap text-lg leading-8 font-medium ${darkMode ? 'text-green-400' : 'text-emerald-700'}`}>
+                                            <code>{aiResponse}</code>
+                                        </pre>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* عرض رسالة الخطأ */}
+                            {error && (
+                                <div className={`w-full max-w-2xl mx-auto mt-6 p-5 ${darkMode ? 'bg-red-500/20 border-red-500' : 'bg-red-100 border-red-300'} border rounded-2xl fade-in`}>
+                                    <div className="flex items-start">
+                                        <span className="text-2xl mr-3 text-red-400">⚠️</span>
+                                        <div>
+                                            <p className={`${darkMode ? 'text-red-300' : 'text-red-700'} font-medium text-lg`}>{error}</p>
+                                            <p className={`${darkMode ? 'text-red-300' : 'text-red-700'} text-base mt-3`}>
+                                                جرب مرة أخرى أو استخدم الرد الذكي التجريبي المعروض
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* محتوى ترويجي */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+                                <div className={`p-6 rounded-2xl text-center card-hover ${darkMode ? 'glass-effect' : 'bg-white/80'} backdrop-blur-sm`}>
+                                    <div className="text-4xl mb-4 floating">🚀</div>
+                                    <h3 className={`text-xl font-bold mb-3 ${darkMode ? 'text-white' : 'text-slate-800'}`}>سرعة فائقة</h3>
+                                    <p className={darkMode ? 'text-slate-300' : 'text-slate-600'}>إنشاء ردود ذكية في ثوانٍ معدودة باستخدام أحدث تقنيات الذكاء الاصطناعي</p>
+                                </div>
+                                
+                                <div className={`p-6 rounded-2xl text-center card-hover ${darkMode ? 'glass-effect' : 'bg-white/80'} backdrop-blur-sm`}>
+                                    <div className="text-4xl mb-4 floating">🎯</div>
+                                    <h3 className={`text-xl font-bold mb-3 ${darkMode ? 'text-white' : 'text-slate-800'}`}>دقة عالية</h3>
+                                    <p className={darkMode ? 'text-slate-300' : 'text-slate-600'}>ردود مفصلة وذكية تغطي جميع جوانب استفسارك بدقة واحترافية</p>
+                                </div>
+                                
+                                <div className={`p-6 rounded-2xl text-center card-hover ${darkMode ? 'glass-effect' : 'bg-white/80'} backdrop-blur-sm`}>
+                                    <div className="text-4xl mb-4 floating">💾</div>
+                                    <h3 className={`text-xl font-bold mb-3 ${darkMode ? 'text-white' : 'text-slate-800'}`}>حفظ تلقائي</h3>
+                                    <p className={darkMode ? 'text-slate-300' : 'text-slate-600'}>جميع محادثاتك تحفظ تلقائياً لتتمكن من العودة إليها في أي وقت</p>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+                    
+                    {/* الفوتر */}
+                    <footer className={`mt-16 py-8 ${darkMode ? 'bg-slate-900/80' : 'bg-white/80'} backdrop-blur-sm transition-colors duration-300`}>
+                        <div className="container mx-auto px-4 text-center">
+                            <div className={`inline-block p-6 rounded-2xl ${darkMode ? 'glass-effect' : 'bg-white/50'} backdrop-blur-sm`}>
+                                <h3 className={`text-2xl font-bold mb-3 ${darkMode ? 'hytham-glow pulse-glow' : 'text-emerald-700'}`}>
+                                    HYTHAM
+                                </h3>
+                                <p className={`${darkMode ? 'text-slate-300' : 'text-slate-600'} text-sm`}>
+                                    © 2025 جميع الحقوق محفوظة - نظام الذكاء الاصطناعي المتقدم
+                                </p>
+                                <p className={`${darkMode ? 'text-slate-400' : 'text-slate-500'} text-xs mt-2`}>
+                                    تم التطوير بأحدث تقنيات الويب والذكاء الاصطناعي
+                                </p>
+                            </div>
+                        </div>
+                    </footer>
+                    
+                    {/* واجهة المحادثات المصغرة */}
+                    <div className="chat-widget" ref={chatPanelRef}>
+                        {/* لوحة المحادثات */}
+                        <div className={`chat-panel ${chatOpen ? 'open' : ''} ${darkMode ? 'glass-effect' : 'bg-white'} backdrop-blur-sm`}>
+                            <div className={`p-4 border-b ${darkMode ? 'border-slate-700' : 'border-slate-200'}`}>
+                                <div className="flex justify-between items-center">
+                                    <h2 className={`font-bold ${darkMode ? 'text-white' : 'text-slate-800'}`}>المحادثات</h2>
+                                    <div className="flex gap-2">
+                                        <button
+                                            className={`p-2 rounded-lg ${darkMode ? 'hover:bg-slate-700' : 'hover:bg-slate-200'} transition-colors`}
+                                            onClick={newConversation}
+                                            title="محادثة جديدة"
+                                        >
+                                            <span className="text-sm">+</span>
+                                        </button>
+                                        <button
+                                            className={`p-2 rounded-lg ${darkMode ? 'hover:bg-slate-700' : 'hover:bg-slate-200'} transition-colors`}
+                                            onClick={() => setChatOpen(false)}
+                                            title="إغلاق"
+                                        >
+                                            <span className="text-sm">×</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="chat-container p-2" ref={chatContainerRef}>
+                                {conversations.length === 0 ? (
+                                    <div className="p-4 text-center">
+                                        <div className="text-4xl mb-2">💬</div>
+                                        <p className={darkMode ? 'text-slate-400' : 'text-slate-500'}>لا توجد محادثات بعد</p>
+                                        <p className={`text-xs mt-1 ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>ابدأ محادثة جديدة الآن!</p>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        {conversations.map(conversation => (
+                                            <div
+                                                key={conversation.id}
+                                                className={`p-3 rounded-xl mb-2 cursor-pointer conversation-item ${
+                                                    activeConversation && activeConversation.id === conversation.id 
+                                                        ? (darkMode ? 'bg-slate-800' : 'bg-slate-200') 
+                                                        : ''
+                                                } ${darkMode ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                                                onClick={() => openConversation(conversation)}
+                                            >
+                                                <div className="flex justify-between items-start">
+                                                    <h3 className={`font-medium truncate flex-1 ${darkMode ? 'text-white' : 'text-slate-800'}`}>
+                                                        {conversation.title}
+                                                    </h3>
+                                                    <button
+                                                        className={`p-1 rounded ${darkMode ? 'hover:bg-slate-700' : 'hover:bg-slate-300'} transition-colors flex-shrink-0`}
+                                                        onClick={(e) => deleteConversation(conversation.id, e)}
+                                                    >
+                                                        <span className="text-xs">🗑️</span>
+                                                    </button>
+                                                </div>
+                                                <p className={`text-xs mt-1 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                    {formatDate(conversation.updatedAt)}
+                                                </p>
+                                                <p className={`text-xs mt-1 truncate ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                    {conversation.messages.length} رسالة
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        
+                        {/* زر المحادثات */}
+                        <div 
+                            className={`chat-button ${darkMode ? 'gradient-bg' : 'bg-gradient-to-r from-emerald-500 to-cyan-500'} text-white ripple floating`}
+                            onClick={() => setChatOpen(!chatOpen)}
+                        >
+                            {conversations.length > 0 ? (
+                                <div className="relative">
+                                    <span>💬</span>
+                                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                                        {conversations.length}
+                                    </span>
+                                </div>
+                            ) : (
+                                <span>💬</span>
+                            )}
+                        </div>
+                    </div>
+                    
+                    {/* الإشعارات */}
+                    {toastVisible && (
+                        <div className={`fixed bottom-4 right-4 ${darkMode ? 'glass-effect text-white' : 'bg-white text-slate-800'} px-6 py-3 rounded-xl shadow-2xl z-50 border-l-4 border-emerald-500 fade-in`}>
+                            <div className="flex items-center">
+                                <span className="ml-2">✨</span>
+                                {toastMessage}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // عرض التطبيق
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ResponseGenerator />);
+    </script>
+</body>
+</html>
